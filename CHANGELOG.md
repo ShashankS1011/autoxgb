@@ -28,6 +28,7 @@ package and the command stay `autoxgb`.
   its folds against the Python splitter (#158).
 - Governed experiment ledgers record each Optuna trial's sampled parameters, objective
   value and state; experiment reports include finite completed trial score summaries (#128).
+- Flag experiments whose ledger hash chain is broken in `list_experiments(include_status=True)` and `list_governed_experiments` (#155).
 - `profile_dataset` reports date ranges, unparseable counts and 75th/80th percentile
   timestamps for likely time columns (#144).
 - The governed MCP tool `list_governed_experiments` now shows each experiment's
