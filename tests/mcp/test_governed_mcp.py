@@ -258,7 +258,10 @@ def test_list_governed_experiments_ledger_intact(tmp_path: Path, monkeypatch):
             assert exp_item["ledger_intact"] is True
 
             ledger_path = tmp_path / "ws" / "experiments" / eid / "ledger.jsonl"
-            lines = ledger_path.read_text(encoding="utf-8").splitlines()
+            original_text = ledger_path.read_text(encoding="utf-8")
+
+            # 1. Tampered entry -> ledger_intact: false
+            lines = original_text.splitlines()
             tampered = json.loads(lines[0])
             tampered["target"] = "tampered_target"
             lines[0] = json.dumps(tampered)
@@ -269,5 +272,21 @@ def test_list_governed_experiments_ledger_intact(tmp_path: Path, monkeypatch):
                 e for e in listing_tampered["experiments"] if e["experiment_id"] == eid
             )
             assert exp_item_tampered["ledger_intact"] is False
+
+            # 2. Corrupted non-JSON line -> ledger_intact: false
+            ledger_path.write_text("not json\n", encoding="utf-8")
+            listing_corrupt = await call("list_governed_experiments")
+            exp_item_corrupt = next(
+                e for e in listing_corrupt["experiments"] if e["experiment_id"] == eid
+            )
+            assert exp_item_corrupt["ledger_intact"] is False
+
+            # 3. Deleted/missing ledger -> ledger_intact: false
+            ledger_path.unlink()
+            listing_deleted = await call("list_governed_experiments")
+            exp_item_deleted = next(
+                e for e in listing_deleted["experiments"] if e["experiment_id"] == eid
+            )
+            assert exp_item_deleted["ledger_intact"] is False
 
     anyio.run(run)
