@@ -20,6 +20,10 @@ package and the command stay `autoxgb`.
 
 ### Added
 - Flag experiments whose ledger hash chain is broken in `list_experiments(include_status=True)` and `list_governed_experiments` (#155).
+- A Lean model checks the arithmetic of row-based time-series splits; CI compares
+  its folds against the Python splitter (#158).
+- Governed experiment ledgers record each Optuna trial's sampled parameters, objective
+  value and state; experiment reports include finite completed trial score summaries (#128).
 - `profile_dataset` reports date ranges, unparseable counts and 75th/80th percentile
   timestamps for likely time columns (#144).
 - The governed MCP tool `list_governed_experiments` now shows each experiment's
@@ -154,6 +158,53 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- `RetrainingWorkflow` now rejects unknown strategies, negative or non-finite
+  thresholds and invalid intervals at construction. A misspelt strategy no
+  longer silently disables retraining (#200).
+- `AutoEncoder` applies its low-cardinality categorical rule to every numeric dtype
+  (all integer and float widths, including nullable `Int*`/`Float*`), not only
+  `int64`, `int32`, `float64` and `float32`, so encoding no longer depends on how a
+  column was stored (#192).
+- `AutoEncoder.transform`, `predict` and `predict_proba` now list all missing input
+  columns before scoring, matching `monitor`. Extra columns are still ignored (#190).
+- `AutoXGBTrainer` now rejects invalid `task`, `n_trials` and `test_size` values before
+  training. A non-positive test fraction no longer creates a one-row or one-period
+  holdout on time-ordered data (#188).
+- `AutoEncoder` now fills categorical `None` and `NaN` with the training mode before
+  fitting and applying encoders, avoiding unused one-hot columns (#186).
+- **Domain templates advertised settings that training never used** (#12). Templates no
+  longer declare hyperparameters or compliance checks: `scale_pos_weight` and the other
+  "recommended" values never reached XGBoost, and most checks reported a pass without
+  testing anything. `get_hyperparameters()` and `check_compliance()` now raise
+  `NotImplementedError`, and a custom template that sets `recommended_hyperparameters`
+  or `compliance_checks` raises `ValueError`. The column-name checks that did read the
+  data (protected attributes for credit scoring, direct identifiers for healthcare and
+  retail churn) are now `sensitive_columns` warnings in `validate_data`, which training
+  records in `template_validation`. `evaluation_metrics` lists only metrics training
+  reports (unknown names raise `ValueError`); `Workspace.train` copies them from the
+  holdout metrics into `template_metrics` in `meta.json`, and the model card shows them.
+  Template descriptions no longer claim regulatory or HIPAA compliance.
+- Multiplicative STL decomposition fits on the log scale and returns positive
+  seasonal factors instead of additive components; non-positive data is rejected (#176).
+- `TemporalMetrics` converts list inputs to arrays like array and Series inputs,
+  so `mape` no longer returns a wrong value and the other metrics no longer
+  crash on lists; mismatched `y_true`/`y_pred` lengths raise `ValueError` (#178).
+- `AutoLagSelector` preserves selected lags when filling `min_lags` and respects `max_lags`
+  on short series (#180).
+- `HolidayCalendar` raises `ValueError` naming the country for an unsupported country
+  code instead of silently using US holidays. Without the `holidays` package only `"US"`
+  falls back to the built-in US holidays; other countries raise an error saying to
+  install it (#165).
+- `SeasonalityDetector` rejects invalid methods even for short or constant series,
+  and validates seasonal period bounds at construction (#174).
+- Custom holiday events normalise date inputs to calendar days and reject invalid
+  dates with an error identifying the event (#172).
+- `WalkForwardValidator` rejects invalid numeric fold arguments at construction,
+  preventing hangs and empty training or test windows (#170).
+- Temporal features recognise pandas intraday frequency aliases `h`, `min` and `s`
+  alongside legacy aliases when generating calendar features and selecting default periods (#169).
+- `TimeSeriesSplitter` rejects invalid `n_splits` and `test_size` values at
+  construction with an error naming the argument (#164).
 - Workspace and governed model cards distinguish input columns, the time column
   used for ordering and the number of features after encoding (#147).
 - Governed model cards label development validation separately and show the
@@ -214,6 +265,8 @@ package and the command stay `autoxgb`.
   It now compares unequal sample sizes instead of silently reporting no drift.
 
 ### Changed
+- Categorical PSI in `DriftDetector` documents its 0.10 and 0.25 bands and is
+  pinned by a worked-example test (#29).
 - Label fold scores used for tuning in model cards, the CLI and Studio, and
   point readers to the out-of-time holdout for evaluation.
 - `fit_temporal` now scores the most recent walk-forward folds, so reported

@@ -2,7 +2,7 @@
 
 from datetime import date as Date
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
@@ -25,6 +25,10 @@ class HolidayCalendar:
         years: List of years to include holidays for
         include_custom: Whether to include custom events
 
+    Raises:
+        ValueError: If the country is not supported, or if the optional
+            ``holidays`` package is missing and the country is not ``"US"``.
+
     Example:
         >>> calendar = HolidayCalendar(country='US')
         >>> calendar.add_custom_event('Black Friday', ['2024-11-29'])
@@ -45,13 +49,25 @@ class HolidayCalendar:
         ]
         self.include_custom = include_custom
 
-        self.custom_events: Dict[str, List[str]] = {}
+        self.custom_events: Dict[str, set[Date]] = {}
         self._holiday_dates: set = set()
         self._initialize_holidays()
 
     def _initialize_holidays(self):
-        """Initialize holiday dates for specified country and years."""
+        """Initialize holiday dates for specified country and years.
+
+        Raises:
+            ValueError: If the country is not supported by the ``holidays``
+                package, or if ``holidays`` is not installed and the country
+                is not ``"US"``.
+        """
         if not HOLIDAYS_AVAILABLE:
+            if self.country != "US":
+                raise ValueError(
+                    f"Holidays for country {self.country!r} need the 'holidays' package. "
+                    "Install it with `pip install holidays`, or use country='US' "
+                    "for the built-in US federal holidays."
+                )
             # Fallback to basic US holidays
             self._holiday_dates = self._get_basic_us_holidays()
             return
@@ -59,10 +75,13 @@ class HolidayCalendar:
         try:
             # Get holidays for specified country
             country_holidays = holidays_lib.country_holidays(self.country, years=self.years)
-            self._holiday_dates = set(country_holidays.keys())
-        except Exception:
-            # Fallback to basic US holidays if country not supported
-            self._holiday_dates = self._get_basic_us_holidays()
+        except NotImplementedError as exc:
+            raise ValueError(
+                f"Country {self.country!r} is not supported by the 'holidays' package. "
+                "Use a supported country code such as 'US' or 'GB'; "
+                "HolidayCalendar.get_supported_countries() lists them."
+            ) from exc
+        self._holiday_dates = set(country_holidays.keys())
 
     def _ensure_years_covered(
         self, dates: Union[pd.Series, pd.DatetimeIndex]
@@ -127,27 +146,43 @@ class HolidayCalendar:
 
         return holiday_dates
 
+    @staticmethod
+    def _normalise_event_date(date: Union[str, datetime, pd.Timestamp, Date]) -> Date:
+        """Convert a date-like value to its calendar date."""
+        if date is pd.NaT:
+            raise ValueError("Event date must be a valid calendar date")
+        # Feature generation usually supplies Timestamp objects; avoid parsing them again.
+        if isinstance(date, datetime):
+            return date.date()
+        if isinstance(date, Date):
+            return date
+        parsed = pd.to_datetime(date)
+        if not isinstance(parsed, pd.Timestamp) or pd.isna(parsed):
+            raise ValueError("Event date must be a valid calendar date")
+        return parsed.date()
+
     def add_custom_event(
         self,
         event_name: str,
-        dates: List[Union[str, datetime]],
+        dates: Sequence[Union[str, datetime, pd.Timestamp, Date]],
     ):
         """Add custom event to calendar.
 
         Args:
             event_name: Name of the event
-            dates: List of dates for the event
-        """
-        date_strs = []
-        for date in dates:
-            if isinstance(date, str):
-                date_strs.append(date)
-            elif isinstance(date, datetime):
-                date_strs.append(date.strftime("%Y-%m-%d"))
-            else:
-                date_strs.append(str(date))
+            dates: Dates for the event, in any supported date format
 
-        self.custom_events[event_name] = date_strs
+        Raises:
+            ValueError: If any date is invalid
+        """
+        event_dates = set()
+        for date in dates:
+            try:
+                event_dates.add(self._normalise_event_date(date))
+            except (ValueError, TypeError, OverflowError) as exc:
+                raise ValueError(f"Invalid date {date!r} for custom event {event_name!r}") from exc
+
+        self.custom_events[event_name] = event_dates
 
     def is_holiday(self, date: Union[str, datetime, pd.Timestamp, Date]) -> bool:
         """Check if date is a holiday.
@@ -167,7 +202,7 @@ class HolidayCalendar:
 
         return date in self._holiday_dates
 
-    def is_custom_event(self, date: Union[str, datetime, pd.Timestamp]) -> bool:
+    def is_custom_event(self, date: Union[str, datetime, pd.Timestamp, Date]) -> bool:
         """Check if date is a custom event.
 
         Args:
@@ -176,18 +211,8 @@ class HolidayCalendar:
         Returns:
             True if custom event, False otherwise
         """
-        if isinstance(date, str):
-            date_str = date
-        elif isinstance(date, (datetime, pd.Timestamp)):
-            date_str = date.strftime("%Y-%m-%d")
-        else:
-            date_str = str(date)
-
-        for event_dates in self.custom_events.values():
-            if date_str in event_dates:
-                return True
-
-        return False
+        event_date = self._normalise_event_date(date)
+        return any(event_date in event_dates for event_dates in self.custom_events.values())
 
     def generate_features(
         self,
