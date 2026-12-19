@@ -61,12 +61,18 @@ def list_experiments(
         spec = json.loads(path.read_text(encoding="utf-8"))
         if include_status:
             ledger = ExperimentLedger(path.with_name("ledger.jsonl"))
-            entries = ledger.entries()
-            counts = ledger.counts(entries)
+            try:
+                entries = ledger.entries()
+                counts = ledger.counts(entries)
+                ledger_intact = bool(entries) and not ledger.verify(entries)
+            except Exception:
+                entries = []
+                counts = {}
+                ledger_intact = False
+
             state = None
             if spec.get("holdout"):
                 state = "unsealed" if counts.get("holdout_unsealed") else "sealed"
-            ledger_intact = not ledger.verify(entries)
             spec.update(holdout_state=state, ledger_intact=ledger_intact, **_fit_counts(counts))
         out.append(spec)
     return out
