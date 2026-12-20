@@ -468,6 +468,33 @@ def test_trial_score_summary_ignores_legacy_and_incomplete_trials(tmp_path: Path
     json.dumps(report, allow_nan=False)
 
 
+def test_list_experiments_ledger_intact(tmp_path: Path, credit_csv: Path):
+    ws = Workspace(tmp_path / "ws")
+
+    # 1. Fresh experiment with intact ledger
+    exp1 = GovernedExperiment.start(credit_csv, "default", workspace=ws)
+    listing1 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
+    assert listing1[exp1.experiment_id]["ledger_intact"] is True
+
+    # 2. Tampered ledger (edit one line in ledger.jsonl)
+    ledger_path = exp1.ledger.path
+    text = ledger_path.read_text(encoding="utf-8")
+    lines = text.strip().splitlines()
+    entry = json.loads(lines[0])
+    entry["event"] = "tampered_event"
+    lines[0] = json.dumps(entry)
+    ledger_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    listing2 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
+    assert listing2[exp1.experiment_id]["ledger_intact"] is False
+
+    # 3. Experiment with no ledger at all (ledger.jsonl missing)
+    ledger_path.unlink()
+    listing3 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
+    assert listing3[exp1.experiment_id]["ledger_intact"] is True
+
+
+
 def test_governed_card_distinguishes_development_from_holdout(tmp_path: Path, credit_csv: Path):
     ws = Workspace(tmp_path / "ws")
     exp = GovernedExperiment.start(
