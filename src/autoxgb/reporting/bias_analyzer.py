@@ -296,9 +296,17 @@ class BiasAnalyzer:
 
         # Calculate disparities between groups
         selection_rates = [group_metrics[g]["selection_rate"] for g in groups]
-        tpr_values = [v for g in groups if (v := group_metrics[g].get("true_positive_rate")) is not None]
-        fpr_values = [v for g in groups if (v := group_metrics[g].get("false_positive_rate")) is not None]
-        ppv_values = [v for g in groups if (v := group_metrics[g].get("positive_predictive_value")) is not None]
+        tpr_values = [
+            v for g in groups if (v := group_metrics[g].get("true_positive_rate")) is not None
+        ]
+        fpr_values = [
+            v for g in groups if (v := group_metrics[g].get("false_positive_rate")) is not None
+        ]
+        ppv_values = [
+            v
+            for g in groups
+            if (v := group_metrics[g].get("positive_predictive_value")) is not None
+        ]
 
         # Demographic parity (ratio of selection rates)
         fairness["demographic_parity_ratio"] = (
@@ -447,7 +455,10 @@ class BiasAnalyzer:
                     sections.append(f"- Recall: {metrics.get('recall', 0):.4f}")
                     sections.append(f"- F1 Score: {metrics.get('f1_score', 0):.4f}")
                     sections.append(f"- Selection Rate: {metrics.get('selection_rate', 0):.4f}")
-                    if metrics.get("true_positive_rate") is not None and metrics.get("false_positive_rate") is not None:
+                    if (
+                        metrics.get("true_positive_rate") is not None
+                        and metrics.get("false_positive_rate") is not None
+                    ):
                         sections.append(
                             f"- TPR: {metrics['true_positive_rate']:.4f}, FPR: {metrics['false_positive_rate']:.4f}"
                         )

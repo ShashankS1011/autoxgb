@@ -444,4 +444,3 @@ def test_undefined_tpr_and_ppv_groups_treated_as_none():
     assert "equal_opportunity_ratio" not in res["fairness_metrics"]
     assert "predictive_parity_ratio" not in res["fairness_metrics"]
     assert "equal opportunity" not in res["summary"]
-
