@@ -38,7 +38,7 @@ column and every step runs in time order:
 The result comes with what a model reviewer will ask for: per-fold metrics,
 SHAP explanations and a model card.
 
-**Status: alpha (0.5.0, not yet on PyPI).** The validation core, CLI, Python
+**Status: v0.5.0.** The validation core, CLI, Python
 and scikit-learn APIs, and MCP server are tested in CI (about 400 tests) and
 are what we would point a new user at. Other parts are rougher: the Studio is a
 single-user local tool with leftover endpoints
@@ -49,11 +49,13 @@ changes before 1.0. See [Roadmap](#roadmap).
 
 ## Quickstart (about a minute)
 
-AutoXGBoost is not on PyPI yet (the first release will be published as
-`autoxgboost`), so install it from GitHub. You need Python 3.12 or later.
+Install `autoxgboost` from PyPI (Python 3.12 or later is required):
 
 ```bash
-pip install "autoxgboost @ git+https://github.com/esploro-group/autoxgb.git"
+pip install autoxgboost
+
+# Or install latest directly from GitHub:
+# pip install "autoxgboost @ git+https://github.com/esploro-group/autoxgb.git"
 
 # public data: UCI "Default of Credit Card Clients" (30,000 rows, CC BY 4.0), downloaded at runtime
 python -c "from autoxgb.datasets import fetch_credit_default; fetch_credit_default().to_csv('credit.csv', index=False)"
@@ -108,12 +110,18 @@ Runnable versions of everything on this page are in [examples/](examples/) and
 
 ## Installation
 
-AutoXGBoost will be published on PyPI as **`autoxgboost`**, but **it is not
-published yet**: `pip install autoxgboost` will not find it until the first
-release ([#10](https://github.com/esploro-group/autoxgb/issues/10)). Until
-then, install from GitHub as above, or work from a clone:
+Install from PyPI:
 
 ```bash
+pip install autoxgboost
+```
+
+Or install latest from GitHub / work from a clone:
+
+```bash
+pip install "autoxgboost @ git+https://github.com/esploro-group/autoxgb.git"
+
+# Or from a local clone:
 git clone https://github.com/esploro-group/autoxgb.git && cd autoxgb
 uv sync                     # add --all-extras for MLflow, ONNX, LangChain and the notebook
 uv run autoxgb --version

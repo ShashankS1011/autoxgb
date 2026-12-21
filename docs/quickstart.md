@@ -6,19 +6,13 @@ be close but may not match exactly across platforms and library versions.
 
 ## Install
 
-AutoXGBoost will be published on PyPI as `autoxgboost` (the name `autoxgb`
-there belongs to an unrelated project; do not install both, see the README).
-It is **not published yet**, so `pip install autoxgboost` will not work until
-the first release. Install from source:
+Install `autoxgboost` from PyPI (the name `autoxgb` on PyPI belongs to an unrelated project; do not install both, see the README):
 
 ```bash
-git clone https://github.com/esploro-group/autoxgb.git
-cd autoxgb
-uv sync                      # core; add --all-extras for MLflow, ONNX, LangChain, notebook
-uv run autoxgb --version
+pip install autoxgboost
 ```
 
-or into an existing environment:
+Or install the latest version from GitHub:
 
 ```bash
 pip install "autoxgboost @ git+https://github.com/esploro-group/autoxgb.git"
