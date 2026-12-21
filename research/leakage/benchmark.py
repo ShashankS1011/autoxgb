@@ -50,11 +50,12 @@ def generate_trading_benchmark_dataset(
         target[i] = (prices[i + horizon] - prices[i]) / prices[i]
     target[n - horizon :] = target[n - horizon - 1]
 
-    # Real leak: feature computed from prices inside (t, t+h) (right-aligned future price peeking)
+    # Real leak: feature with partial look-ahead (k = horizon // 2)
+    k = max(1, horizon // 2)
     right_aligned_return = np.zeros(n)
-    for i in range(n - horizon):
-        right_aligned_return[i] = (prices[i + horizon] - prices[i]) / prices[i]
-    right_aligned_return[n - horizon :] = right_aligned_return[n - horizon - 1]
+    for i in range(n - k):
+        right_aligned_return[i] = (prices[i + k] - prices[i]) / prices[i]
+    right_aligned_return[n - k :] = right_aligned_return[n - k - 1]
 
     # Clean historical return over (t-h, t)
     historical_return = np.zeros(n)
@@ -77,13 +78,37 @@ def generate_trading_benchmark_dataset(
     return df, ["historical_return", "overlapping_clean"], ["right_aligned_return"]
 
 
-def run_benchmark(seeds: list[int] = [42, 123, 456]) -> dict[str, Any]:
-    ar1_df, ar1_clean, ar1_leaky = generate_ar1_benchmark_dataset()
-    trade_df, trade_clean, trade_leaky = generate_trading_benchmark_dataset()
-    return {
-        "ar1_leaky": ar1_leaky,
-        "trade_leaky": trade_leaky,
+def run_benchmark(seeds: list[int] | None = None) -> dict[str, Any]:
+    if seeds is None:
+        seeds = [42, 123, 456]
+    results: dict[str, Any] = {
+        "leaky_detection_rate": {},
+        "clean_false_positive_rate": {},
     }
+    leak_types = ["right_aligned_return"]
+
+    for lt in leak_types:
+        detected = 0
+        for seed in seeds:
+            df, clean, leaky = generate_trading_benchmark_dataset(seed=seed)
+            detector = TimeSeriesLeakageDetector(df, "target", "date")
+            drops = detector.shift_test([lt] + clean)
+            if drops[lt] > 0.15:
+                detected += 1
+        results["leaky_detection_rate"][lt] = detected / len(seeds)
+
+    fp = 0
+    total_clean = 0
+    for seed in seeds:
+        df, clean, leaky = generate_trading_benchmark_dataset(seed=seed)
+        detector = TimeSeriesLeakageDetector(df, "target", "date")
+        drops = detector.shift_test(clean)
+        for c in clean:
+            total_clean += 1
+            if drops[c] > 0.15:
+                fp += 1
+    results["clean_false_positive_rate"]["overall"] = fp / max(1, total_clean)
+    return results
 
 
 if __name__ == "__main__":

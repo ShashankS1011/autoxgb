@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from research.leakage.benchmark import (
     generate_ar1_benchmark_dataset,
     generate_trading_benchmark_dataset,
@@ -31,5 +30,5 @@ def test_leakage_detector_trading_dataset():
 
 def test_run_benchmark():
     results = run_benchmark(seeds=[42])
-    assert "ar1_leaky" in results
-    assert "trade_leaky" in results
+    assert "leaky_detection_rate" in results
+    assert "clean_false_positive_rate" in results
