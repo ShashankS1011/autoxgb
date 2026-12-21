@@ -18,6 +18,9 @@ package and the command stay `autoxgb`.
 - Studio schema 1 → 2 adds persistent training jobs and marks legacy running
   experiments as interrupted. Stop the old server before upgrading.
 
+### Removed
+- Unused Studio chat endpoint `/api/chat`, `ConversationalAssistant`, and unused WebSocket endpoint `/ws` (#14).
+
 ### Added
 - A governed model keeps its out-of-time holdout sealed outside its experiment:
   `compare_models`, `autoxgb compare` and `autoxgb validate` refuse labelled rows from

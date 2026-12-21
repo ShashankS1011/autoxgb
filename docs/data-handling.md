@@ -25,13 +25,8 @@ These are application-level removals, not a guarantee of secure erasure.
 
 ## Optional assistant providers
 
-The [Python assistant](../src/autoxgb/assistant/conversational.py#L73) defaults to
-local mode. If you explicitly select a provider, the [request builder](../src/autoxgb/assistant/conversational.py#L574)
-sends the **current user message** as the message content. It does not append
-the assistant's local dataset, workspace or conversation history to that
-request. Any content you place in the current message is part of the request.
-The model selection and provider configuration determine the destination.
-Studio's built-in chat uses the default local assistant, and the
+The [suggestions engine](../src/autoxgb/assistant/suggestions.py) generates
+local dataset quality recommendations. The
 [narrative generator](../src/autoxgb/narrative/generator.py#L10) uses local templates.
 
 ## Artifacts to review before sharing
