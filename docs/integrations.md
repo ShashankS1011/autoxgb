@@ -49,10 +49,15 @@ labels = model.predict(X_new)
 proba = model.predict(X_new, params={"proba": True})
 ```
 
-`log_to_mlflow` records:
+### CLI Tracking
 
-- the tuned hyperparameters as params;
-- holdout metrics as `holdout_*`;
+You can also log training runs directly from the CLI with `--mlflow-experiment` and `--mlflow-tracking-uri`:
+
+```bash
+autoxgb train data.csv target --mlflow-experiment my-experiment --mlflow-tracking-uri http://localhost:5000
+```
+
+This is optional; training runs are not logged to MLflow unless `--mlflow-experiment` is specified. If MLflow is not installed, the command reports a clear error (`uv sync --extra mlflow` or `pip install mlflow-skinny`). Passing `--mlflow-tracking-uri` without `--mlflow-experiment` is rejected.
 - per-fold walk-forward metrics as `wf_*`, with the fold index as the step, plus the mean and standard deviation;
 - `validation.json`, which holds the train and holdout periods and the fold boundaries;
 - the model card, if given;

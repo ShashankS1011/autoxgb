@@ -205,18 +205,28 @@ def train(
     console.print(f"[green]✓[/green] Output directory: {output_dir}")
     console.print(f"[green]✓[/green] Optimization trials: {n_trials}")
 
+    if mlflow_tracking_uri and not mlflow_experiment:
+        console.print(
+            "\n[red]✗[/red] Error: --mlflow-tracking-uri requires --mlflow-experiment"
+        )
+        _fail(
+            json_output,
+            "mlflow_experiment_required",
+            "--mlflow-tracking-uri requires --mlflow-experiment",
+        )
+
     if mlflow_experiment:
         try:
             import mlflow
             from autoxgb.integrations.mlflow import log_to_mlflow
         except ImportError:
             console.print(
-                "\n[red]✗[/red] MLflow is not installed. Install with 'pip install autoxgboost[mlflow]' or 'pip install mlflow'."
+                "\n[red]✗[/red] MLflow is not installed. Install with 'uv sync --extra mlflow' or 'pip install mlflow-skinny'."
             )
             _fail(
                 json_output,
                 "mlflow_not_installed",
-                "MLflow is not installed. Install with 'pip install autoxgboost[mlflow]' or 'pip install mlflow'.",
+                "MLflow is not installed. Install with 'uv sync --extra mlflow' or 'pip install mlflow-skinny'.",
             )
 
     # Check file exists
