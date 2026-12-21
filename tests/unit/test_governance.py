@@ -491,7 +491,7 @@ def test_list_experiments_ledger_intact(tmp_path: Path, credit_csv: Path):
     # 3. Experiment with no ledger at all (ledger.jsonl missing)
     ledger_path.unlink()
     listing3 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
-    assert listing3[exp1.experiment_id]["ledger_intact"] is True
+    assert listing3[exp1.experiment_id]["ledger_intact"] is False
 
 
 
