@@ -37,13 +37,17 @@ async def client_for(server):
     else:
         from mcp.shared.memory import create_connected_server_and_client_session
 
-        async with create_connected_server_and_client_session(server._mcp_server) as session:
+        async with create_connected_server_and_client_session(
+            server._mcp_server
+        ) as session:
             yield session
 
 
 def _payload(result) -> dict:
     assert not (getattr(result, "is_error", None) or getattr(result, "isError", None))
-    sc = getattr(result, "structured_content", None) or getattr(result, "structuredContent", None)
+    sc = getattr(result, "structured_content", None) or getattr(
+        result, "structuredContent", None
+    )
     if sc:
         return sc.get("result", sc) if set(sc) == {"result"} else sc
     return json.loads(result.content[0].text)
@@ -59,18 +63,25 @@ def test_governed_tools_end_to_end(tmp_path: Path, monkeypatch):
         async with client_for(server) as client:
             tools = await client.list_tools()
             assert TOOLS <= {t.name for t in tools.tools}
-            listing = next(t for t in tools.tools if t.name == "list_governed_experiments")
+            listing = next(
+                t for t in tools.tools if t.name == "list_governed_experiments"
+            )
             schema = getattr(listing, "output_schema", None) or listing.outputSchema
             item = schema["properties"]["experiments"]["items"]
             if "$ref" in item:
                 item = schema["$defs"][item["$ref"].split("/")[-1]]
-            assert {"holdout_state", "ledger_intact", "fits", "fit_attempts"} <= item["properties"].keys()
+            assert {"holdout_state", "ledger_intact", "fits", "fit_attempts"} <= item[
+                "properties"
+            ].keys()
 
             async def call(name: str, **args) -> dict:
                 return _payload(await client.call_tool(name, args))
 
             refused = await call(
-                "start_experiment", path=str(data), target="default", time_column="application_date"
+                "start_experiment",
+                path=str(data),
+                target="default",
+                time_column="application_date",
             )
             assert refused["ok"] is False
             assert refused["error"]["code"] == "HOLDOUT_REQUIRED"
@@ -92,7 +103,9 @@ def test_governed_tools_end_to_end(tmp_path: Path, monkeypatch):
             assert blocked["error"]["code"] == "LEAKAGE_DETECTED"
             drop = blocked["error"]["details"]["columns_to_drop"]
 
-            fit = await call("fit", experiment_id=eid, n_trials=1, n_splits=2, drop_columns=drop)
+            fit = await call(
+                "fit", experiment_id=eid, n_trials=1, n_splits=2, drop_columns=drop
+            )
             assert fit["ok"] and fit["ledger"]["fit_attempts"] == 2
 
             (sealed,) = (await call("list_governed_experiments"))["experiments"]
@@ -100,20 +113,31 @@ def test_governed_tools_end_to_end(tmp_path: Path, monkeypatch):
             assert sealed["holdout_state"] == "sealed"
             assert sealed["fits"] == 1 and sealed["fit_attempts"] == 2
 
-            card_before = await call("model_card", experiment_id=eid, model_id=fit["model_id"])
+            card_before = await call(
+                "model_card", experiment_id=eid, model_id=fit["model_id"]
+            )
             assert "Holdout state: sealed" in card_before["markdown"]
 
             oot = await call(
-                "unseal_holdout", experiment_id=eid, model_id=fit["model_id"], reason="only fit"
+                "unseal_holdout",
+                experiment_id=eid,
+                model_id=fit["model_id"],
+                reason="only fit",
             )
             assert oot["metrics"]["rows"] == 66
             again = await call(
-                "unseal_holdout", experiment_id=eid, model_id=fit["model_id"], reason="again"
+                "unseal_holdout",
+                experiment_id=eid,
+                model_id=fit["model_id"],
+                reason="again",
             )
             assert again["error"]["code"] == "HOLDOUT_ALREADY_UNSEALED"
 
             report = await call("experiment_report", experiment_id=eid)
-            assert report["counts"]["fits"] == 1 and report["holdout"]["state"] == "unsealed"
+            assert (
+                report["counts"]["fits"] == 1
+                and report["holdout"]["state"] == "unsealed"
+            )
 
             listed = await call("list_governed_experiments")
             assert [e["experiment_id"] for e in listed["experiments"]] == [eid]
@@ -145,7 +169,9 @@ def test_failed_fit_returns_the_recorded_error(tmp_path: Path):
         holdout_start="2019-12-01",
         workspace=ws,
     )
-    params = dict(n_trials=1, n_splits=2, drop_columns=LEAKS, monotone_constraints={"region": 1})
+    params = dict(
+        n_trials=1, n_splits=2, drop_columns=LEAKS, monotone_constraints={"region": 1}
+    )
 
     # Python callers still see the original training exception.
     with pytest.raises(ValueError, match="Constrained feature 'region'") as exc:
@@ -218,7 +244,9 @@ def test_governed_fit_reports_groups_only_after_unseal(tmp_path: Path):
             assert entry["params"]["min_group_size"] == 7
             model = dict(experiment_id=eid, model_id=fit["model_id"])
             before = await call("model_card", **model)
-            assert before["inventory"]["governance"]["evaluation_only_columns"] == ["region"]
+            assert before["inventory"]["governance"]["evaluation_only_columns"] == [
+                "region"
+            ]
             assert "oot_only" not in json.dumps(before)
             assert "Holdout group metrics" not in before["markdown"]
             await call("unseal_holdout", **model, reason="Selected on development rows")
@@ -254,7 +282,9 @@ def test_list_governed_experiments_ledger_intact(tmp_path: Path, monkeypatch):
             eid = res["experiment_id"]
 
             listing = await call("list_governed_experiments")
-            exp_item = next(e for e in listing["experiments"] if e["experiment_id"] == eid)
+            exp_item = next(
+                e for e in listing["experiments"] if e["experiment_id"] == eid
+            )
             assert exp_item["ledger_intact"] is True
 
             ledger_path = tmp_path / "ws" / "experiments" / eid / "ledger.jsonl"
