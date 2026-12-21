@@ -402,15 +402,6 @@ def train(
     console.print(f"\n[green]✓[/green] Model saved to: {model_path}")
 
     if mlflow_experiment:
-        try:
-            import mlflow
-            from autoxgb.integrations.mlflow import log_to_mlflow
-        except ImportError:
-            _fail(
-                json_output,
-                "mlflow_not_installed",
-                "MLflow is not installed. Install with 'pip install autoxgboost[mlflow]' or 'pip install mlflow'.",
-            )
         if mlflow_tracking_uri:
             mlflow.set_tracking_uri(mlflow_tracking_uri)
         mlflow.set_experiment(mlflow_experiment)
