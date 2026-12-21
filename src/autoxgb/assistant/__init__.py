@@ -1,8 +1,9 @@
 """Assistant module for AutoXGBoost.
 
-Provides intelligent suggestions.
+Provides conversational AI and intelligent suggestions.
 """
 
+from autoxgb.assistant.conversational import ConversationalAssistant, Intent
 from autoxgb.assistant.suggestions import (
     SuggestionsEngine,
     Suggestion,
@@ -11,6 +12,8 @@ from autoxgb.assistant.suggestions import (
 )
 
 __all__ = [
+    "ConversationalAssistant",
+    "Intent",
     "SuggestionsEngine",
     "Suggestion",
     "SuggestionType",
