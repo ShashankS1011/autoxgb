@@ -31,9 +31,7 @@ def credit_frame(n: int = 400, seed: int = 7) -> pd.DataFrame:
     dates = pd.date_range("2019-01-01", periods=n, freq="D")
     util = rng.uniform(0, 1, n)
     late = rng.poisson(0.6, n)
-    y = (rng.uniform(size=n) < 1 / (1 + np.exp(-(-2 + 3 * util + 0.8 * late)))).astype(
-        int
-    )
+    y = (rng.uniform(size=n) < 1 / (1 + np.exp(-(-2 + 3 * util + 0.8 * late)))).astype(int)
     return pd.DataFrame(
         {
             "application_date": dates.strftime("%Y-%m-%d"),
@@ -43,9 +41,9 @@ def credit_frame(n: int = 400, seed: int = 7) -> pd.DataFrame:
             "late_payments": late,
             "region": rng.choice(["north", "south", "west"], n),
             "chargeoff_amount": y * rng.uniform(100, 1000, n),
-            "closed_date": (
-                dates + pd.to_timedelta(rng.integers(1, 90, n), unit="D")
-            ).strftime("%Y-%m-%d"),
+            "closed_date": (dates + pd.to_timedelta(rng.integers(1, 90, n), unit="D")).strftime(
+                "%Y-%m-%d"
+            ),
             "default": y,
         }
     )
@@ -59,16 +57,12 @@ LEAKS = ["chargeoff_amount", "closed_date", "loan_id"]
 
 def test_ledger_appends_counts_and_chains(tmp_path: Path):
     ledger = ExperimentLedger(tmp_path / "x" / "ledger.jsonl")
-    first = ledger.append(
-        "fit", params={"n_trials": np.int64(3)}, value=np.float64(0.5)
-    )
+    first = ledger.append("fit", params={"n_trials": np.int64(3)}, value=np.float64(0.5))
     second = ledger.append("trial", value=float("nan"))
     assert (first["seq"], second["seq"]) == (1, 2)
     assert first["prev_sha256"] is None
     assert second["prev_sha256"] == first["entry_sha256"]
-    assert (
-        second["value"] is None
-    )  # NaN is stored as null, so every line is strict JSON
+    assert second["value"] is None  # NaN is stored as null, so every line is strict JSON
     assert ledger.counts() == {"fit": 1, "trial": 1}
     assert [e["event"] for e in ledger.entries("trial")] == ["trial"]
     lines = (tmp_path / "x" / "ledger.jsonl").read_text().splitlines()
@@ -151,9 +145,7 @@ def test_sealed_holdout_blocks_until_a_single_unseal(tmp_path: Path):
         holdout.unseal(df, model_id="m1", reason="final", evaluate=failing)
     assert holdout.is_sealed  # a failed evaluation leaves the seal in place
 
-    entry = holdout.unseal(
-        df, model_id="m1", reason="best on walk-forward", evaluate=evaluate
-    )
+    entry = holdout.unseal(df, model_id="m1", reason="best on walk-forward", evaluate=evaluate)
     assert entry["metrics"] == {"rows": 41} and not holdout.is_sealed
 
     with pytest.raises(HoldoutAlreadyUnsealedError) as again:
@@ -251,9 +243,7 @@ def test_check_leakage_continuous_target_and_declared_ids():
     assert "customer_id" in report.columns_to_drop
     assert (
         "customer_id"
-        not in check_leakage(df, "loss", id_columns=["customer_id"]).to_dict()[
-            "columns_to_drop"
-        ]
+        not in check_leakage(df, "loss", id_columns=["customer_id"]).to_dict()["columns_to_drop"]
     )
 
 
@@ -315,9 +305,7 @@ def test_target_proxy_wording_matches_severity():
         rng = np.random.default_rng(7)
         score = y.astype(float) + rng.normal(0, scale, len(y))
         df = pd.DataFrame({"default": y, "score": score})
-        proxies = [
-            f for f in check_leakage(df, "default").findings if f.code == "target_proxy"
-        ]
+        proxies = [f for f in check_leakage(df, "default").findings if f.code == "target_proxy"]
         assert len(proxies) == 1
         assert proxies[0].severity == severity
         assert phrase in proxies[0].message
@@ -335,9 +323,7 @@ def credit_csv(tmp_path: Path) -> Path:
     return path
 
 
-def test_start_requires_a_holdout_for_time_ordered_data(
-    tmp_path: Path, credit_csv: Path
-):
+def test_start_requires_a_holdout_for_time_ordered_data(tmp_path: Path, credit_csv: Path):
     ws = Workspace(tmp_path / "ws")
     with pytest.raises(GovernanceError) as err:
         GovernedExperiment.start(
@@ -345,9 +331,7 @@ def test_start_requires_a_holdout_for_time_ordered_data(
         )
     assert err.value.code == "HOLDOUT_REQUIRED"
     with pytest.raises(GovernanceError) as err:
-        GovernedExperiment.start(
-            credit_csv, "default", holdout_start="2019-06-01", workspace=ws
-        )
+        GovernedExperiment.start(credit_csv, "default", holdout_start="2019-06-01", workspace=ws)
     assert err.value.code == "TIME_COLUMN_REQUIRED"
     with pytest.raises(GovernanceError) as err:
         GovernedExperiment.start(
@@ -407,9 +391,7 @@ def test_governed_flow(tmp_path: Path, credit_csv: Path, monkeypatch):
     assert err.value.code == "UNKNOWN_MODEL"
 
     unsealed = exp.unseal(fit["model_id"], "only candidate")
-    assert (
-        unsealed["metrics"]["rows"] == 66 and 0 <= unsealed["metrics"]["roc_auc"] <= 1
-    )
+    assert unsealed["metrics"]["rows"] == 66 and 0 <= unsealed["metrics"]["roc_auc"] <= 1
     with pytest.raises(HoldoutAlreadyUnsealedError):
         exp.unseal(fit["model_id"], "again")
 
@@ -444,10 +426,7 @@ def test_governed_flow(tmp_path: Path, credit_csv: Path, monkeypatch):
 
     card = exp.model_card(fit["model_id"])
     assert "## Governance" in card["markdown"]
-    assert (
-        "fit 1 of 2 completed fits (3 attempts, 3 hyperparameter trials)"
-        in card["markdown"]
-    )
+    assert "fit 1 of 2 completed fits (3 attempts, 3 hyperparameter trials)" in card["markdown"]
     assert "identifier kept on purpose" in card["markdown"]
     assert "| roc_auc |" in card["markdown"]
     assert Path(card["path"]).exists() and Path(card["inventory_path"]).exists()
@@ -456,12 +435,8 @@ def test_governed_flow(tmp_path: Path, credit_csv: Path, monkeypatch):
     assert gov["holdout"]["unsealed_for"] == fit["model_id"]
 
 
-def test_trial_score_summary_ignores_legacy_and_incomplete_trials(
-    tmp_path: Path, credit_csv: Path
-):
-    exp = GovernedExperiment.start(
-        credit_csv, "default", workspace=Workspace(tmp_path / "ws")
-    )
+def test_trial_score_summary_ignores_legacy_and_incomplete_trials(tmp_path: Path, credit_csv: Path):
+    exp = GovernedExperiment.start(credit_csv, "default", workspace=Workspace(tmp_path / "ws"))
     # Old ledgers have no score or trial state; they must remain readable.
     exp.ledger.append("trial", fit=1, trial=1, best_value=0.9)
     exp.ledger.append("fit", fit=1, model_id="legacy", params={"n_trials": 1})
@@ -476,9 +451,7 @@ def test_trial_score_summary_ignores_legacy_and_incomplete_trials(
         ],
         start=1,
     ):
-        exp.ledger.append(
-            "trial", fit=2, trial=number, state=state, value=value, params={}
-        )
+        exp.ledger.append("trial", fit=2, trial=number, state=state, value=value, params={})
     exp.ledger.append("fit", fit=2, model_id="new", params={"n_trials": 5})
 
     report = exp.report()
@@ -504,9 +477,7 @@ def test_list_experiments_ledger_intact(tmp_path: Path, credit_csv: Path):
 
     # 1. Fresh experiment with intact ledger
     exp1 = GovernedExperiment.start(credit_csv, "default", workspace=ws)
-    listing1 = {
-        e["experiment_id"]: e for e in list_experiments(ws, include_status=True)
-    }
+    listing1 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
     assert listing1[exp1.experiment_id]["ledger_intact"] is True
 
     # 2. Tampered ledger (edit one line in ledger.jsonl)
@@ -518,22 +489,16 @@ def test_list_experiments_ledger_intact(tmp_path: Path, credit_csv: Path):
     lines[0] = json.dumps(entry)
     ledger_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    listing2 = {
-        e["experiment_id"]: e for e in list_experiments(ws, include_status=True)
-    }
+    listing2 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
     assert listing2[exp1.experiment_id]["ledger_intact"] is False
 
     # 3. Experiment with no ledger at all (ledger.jsonl missing)
     ledger_path.unlink()
-    listing3 = {
-        e["experiment_id"]: e for e in list_experiments(ws, include_status=True)
-    }
+    listing3 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
     assert listing3[exp1.experiment_id]["ledger_intact"] is False
 
 
-def test_governed_card_distinguishes_development_from_holdout(
-    tmp_path: Path, credit_csv: Path
-):
+def test_governed_card_distinguishes_development_from_holdout(tmp_path: Path, credit_csv: Path):
     ws = Workspace(tmp_path / "ws")
     exp = GovernedExperiment.start(
         credit_csv,
@@ -577,15 +542,12 @@ def test_governed_card_distinguishes_development_from_holdout(
     assert exp.report()["counts"]["holdout_evaluations"] == 1
     assert standalone.read_text() == original
     assert (
-        ws.model_card(model, limitations=["Check the out-of-time holdout."])["markdown"]
-        == original
+        ws.model_card(model, limitations=["Check the out-of-time holdout."])["markdown"] == original
     )
 
 
 def test_governed_card_without_a_holdout(tmp_path: Path, credit_csv: Path):
-    exp = GovernedExperiment.start(
-        credit_csv, "default", workspace=Workspace(tmp_path / "ws")
-    )
+    exp = GovernedExperiment.start(credit_csv, "default", workspace=Workspace(tmp_path / "ws"))
     fit = exp.fit(n_trials=1, drop_columns=[*LEAKS, "application_date"])
     text = exp.model_card(fit["model_id"])["markdown"]
     metrics = text.split("## Performance Metrics\n")[1].split("\n## ", 1)[0]
@@ -594,9 +556,7 @@ def test_governed_card_without_a_holdout(tmp_path: Path, credit_csv: Path):
     assert "sealed" not in metrics
 
 
-def test_fit_refuses_changed_data_and_reserved_arguments(
-    tmp_path: Path, credit_csv: Path
-):
+def test_fit_refuses_changed_data_and_reserved_arguments(tmp_path: Path, credit_csv: Path):
     ws = Workspace(tmp_path / "ws")
     exp = GovernedExperiment.start(
         credit_csv, "default", id_columns=["loan_id"], workspace=ws, name="random-split"
@@ -644,15 +604,10 @@ def test_governed_groups_only_use_the_selected_models_unsealed_rows(tmp_path: Pa
         exp.fit(n_trials=1, evaluation_only_columns=groups)
     assert blocked.value.report.columns_to_drop == LEAKS
 
-    params = dict(
-        n_trials=1, n_splits=2, drop_columns=LEAKS, evaluation_only_columns=groups
-    )
+    params = dict(n_trials=1, n_splits=2, drop_columns=LEAKS, evaluation_only_columns=groups)
     fit = exp.fit(**params, min_group_size=30)
     model = fit["model_id"]
-    assert (
-        "region" not in fit["features"]
-        and "region" not in ws.get_model(model)["input_columns"]
-    )
+    assert "region" not in fit["features"] and "region" not in ws.get_model(model)["input_columns"]
     cached = pd.read_csv(next((exp.dir / "data").glob("*.csv")))
     assert "region" not in cached and cached["application_date"].max() < "2019-12-01"
     assert any(w["column"] == "region" for w in fit["leakage_warnings"])
