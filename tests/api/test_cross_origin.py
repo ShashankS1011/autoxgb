@@ -96,7 +96,6 @@ def test_wildcard_and_malformed_origins_are_rejected(tmp_path, origins):
         create_app(data_dir=str(tmp_path / "data"), cors_origins=origins)
 
 
-
 @pytest.mark.parametrize(
     "host, ok",
     [
