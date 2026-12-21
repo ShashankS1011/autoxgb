@@ -301,13 +301,12 @@ class BiasAnalyzer:
         ppv_values = [v for g in groups if (v := group_metrics[g].get("positive_predictive_value")) is not None]
 
         # Demographic parity (ratio of selection rates)
-        if len(selection_rates) >= 2 and max(selection_rates) > 0:
-            fairness["demographic_parity_ratio"] = float(
-                min(selection_rates) / max(selection_rates)
-            )
-            fairness["demographic_parity_difference"] = float(
-                max(selection_rates) - min(selection_rates)
-            )
+        fairness["demographic_parity_ratio"] = (
+            float(min(selection_rates) / max(selection_rates)) if max(selection_rates) > 0 else 1.0
+        )
+        fairness["demographic_parity_difference"] = float(
+            max(selection_rates) - min(selection_rates)
+        )
 
         # Equal opportunity (TPR parity)
         if len(tpr_values) >= 2:

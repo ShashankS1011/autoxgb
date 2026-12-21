@@ -18,9 +18,6 @@ package and the command stay `autoxgb`.
 - Studio schema 1 → 2 adds persistent training jobs and marks legacy running
   experiments as interrupted. Stop the old server before upgrading.
 
-### Fixed
-- BiasAnalyzer treats a true-positive rate or precision with no cases as undefined instead of 0, so it no longer flags perfect classifiers as unfair (#294).
-
 ### Removed
 - Unused Studio chat endpoint `/api/chat` and WebSocket endpoint `/ws` (#14).
 
@@ -174,6 +171,7 @@ package and the command stay `autoxgb`.
   source-map-js). Code is reformatted for black 26's stable style.
 
 ### Fixed
+- BiasAnalyzer treats a true-positive rate or precision with no cases as undefined instead of 0, so it no longer flags perfect classifiers as unfair (#294).
 - AutoTemporalFeatures now falls back to 12 months for MS and ME and 4 weeks for anchored weekly frequencies such as W-SUN when no seasonality is detected (#353).
 - NotificationService sends retraining notifications whose metrics include None instead of crashing, and shows a training duration of 0.0s (#346).
 - The finance template puts applicants with zero income in the "very_low" income_bracket instead of leaving it blank (#337).
