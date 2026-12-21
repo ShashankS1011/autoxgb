@@ -5,7 +5,7 @@ or sensitive groups, calculating fairness metrics, and generating bias reports.
 """
 
 from pathlib import Path
-from typing import Any, Dict, Union
+from typing import Any, Dict, Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -214,7 +214,7 @@ class BiasAnalyzer:
                 continue
 
             # Calculate metrics
-            metrics = {
+            metrics: Dict[str, Optional[float]] = {
                 "size": int(len(y_true_group)),
                 "accuracy": float(accuracy_score(y_true_group, y_pred_group)),
                 "precision": float(
