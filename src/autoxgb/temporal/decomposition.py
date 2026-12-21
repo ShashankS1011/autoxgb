@@ -8,6 +8,14 @@ import pandas as pd
 from statsmodels.tsa.seasonal import STL, seasonal_decompose
 
 
+def _validate_period(period: object, name: str = "period") -> None:
+    """Raise ``ValueError`` unless ``period`` is ``None`` or an integer >= 2."""
+    if period is None:
+        return
+    if isinstance(period, bool) or not isinstance(period, (int, np.integer)) or period < 2:
+        raise ValueError(f"{name} must be an integer >= 2, got {period!r}")
+
+
 class TimeSeriesDecomposer:
     """Decompose time-series into trend, seasonal, and residual components.
 
@@ -45,6 +53,8 @@ class TimeSeriesDecomposer:
         if model not in valid_models:
             raise ValueError(f"model must be one of {valid_models}, got '{model}'")
 
+        _validate_period(period)
+
         self.method = method
         self.period = period
         self.seasonal_deg = seasonal_deg
@@ -72,7 +82,8 @@ class TimeSeriesDecomposer:
         if isinstance(data, np.ndarray):
             data = pd.Series(data)
 
-        period = period or self.period
+        period = self.period if period is None else period
+        _validate_period(period)
 
         if period is None:
             raise ValueError("Period must be specified")

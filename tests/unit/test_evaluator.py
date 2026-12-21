@@ -39,6 +39,23 @@ def test_evaluator_classification_metrics():
             assert 0.0 <= value <= 1.0
 
 
+@pytest.mark.parametrize("task", ["classification", "auto"])
+@pytest.mark.parametrize("labels", [[0, 1], ["no", "yes"]])
+def test_binary_class_labels(task, labels):
+    classes = np.array(labels)
+    y_true = classes[[0, 1, 0, 1]]
+    y_pred = classes[[0, 1, 1, 1]]
+    scores = np.array([0.1, 0.9, 0.6, 0.8])
+
+    metrics = ModelEvaluator(task).evaluate(y_true, y_pred, scores)
+
+    assert metrics["precision"] == pytest.approx(2 / 3)
+    assert metrics["recall"] == 1.0
+    assert metrics["f1_score"] == pytest.approx(0.8)
+    assert metrics["roc_auc"] == 1.0
+    assert metrics["ks_statistic"] == 1.0
+
+
 def test_evaluator_regression_metrics():
     """Test regression metrics calculation."""
     y_true = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
@@ -62,6 +79,24 @@ def test_evaluator_regression_metrics():
 
     # Check R² is reasonable
     assert -1.0 <= metrics["r2"] <= 1.0
+
+
+def test_evaluator_regression_mape_omitted_when_actual_is_zero():
+    """MAPE is undefined when an actual value is 0, so it is left out."""
+    evaluator = ModelEvaluator(task="regression")
+    metrics = evaluator.evaluate(np.array([0.0, 10.0, 20.0]), np.array([1.0, 10.0, 20.0]))
+
+    assert "mape" not in metrics
+    assert "MAPE" not in evaluator.generate_report()
+
+
+def test_evaluator_regression_mape_present_without_zero_actuals():
+    """Without zero actuals, MAPE is reported and finite."""
+    evaluator = ModelEvaluator(task="regression")
+    metrics = evaluator.evaluate(np.array([10.0, 20.0, 30.0]), np.array([11.0, 19.0, 30.0]))
+
+    assert "mape" in metrics
+    assert np.isfinite(metrics["mape"])
 
 
 def test_evaluator_auto_task_detection():

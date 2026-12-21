@@ -1,5 +1,6 @@
 """Specialized metrics for time-series forecasting."""
 
+import warnings
 from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
@@ -15,14 +16,33 @@ def _as_array(values: MetricInput) -> np.ndarray:
 
 
 def _as_pair(y_true: MetricInput, y_pred: MetricInput) -> Tuple[np.ndarray, np.ndarray]:
-    """Convert a true/predicted pair, rejecting mismatched lengths."""
+    """Convert a true/predicted pair, requiring matching, non-zero lengths."""
     true_array = _as_array(y_true)
     pred_array = _as_array(y_pred)
     if len(true_array) != len(pred_array):
         raise ValueError(
             f"y_true and y_pred have different lengths: " f"{len(true_array)} != {len(pred_array)}"
         )
+    if len(true_array) == 0:
+        raise ValueError("need at least one value")
     return true_array, pred_array
+
+
+def _seasonal_pair(y_train: MetricInput, seasonal_period: int) -> Tuple[np.ndarray, np.ndarray]:
+    """Return actual and lagged values for the seasonal naive forecast."""
+    if (
+        isinstance(seasonal_period, bool)
+        or not isinstance(seasonal_period, (int, np.integer))
+        or seasonal_period < 1
+    ):
+        raise ValueError("seasonal_period must be an integer >= 1")
+    period = int(seasonal_period)
+    train = _as_array(y_train)
+    if len(train) <= period:
+        raise ValueError(
+            f"y_train length ({len(train)}) must be greater than seasonal_period ({period})"
+        )
+    return train[period:], train[:-period]
 
 
 class TemporalMetrics:
@@ -58,15 +78,12 @@ class TemporalMetrics:
             MASE score (lower is better, < 1 means better than naive)
         """
         y_true, y_pred = _as_pair(y_true, y_pred)
-        y_train = _as_array(y_train)
+        naive_actual, naive_forecast = _seasonal_pair(y_train, seasonal_period)
 
         # Calculate MAE of forecast
         mae_forecast = np.mean(np.abs(y_true - y_pred))
 
         # Calculate MAE of naive forecast on training data
-        naive_forecast = y_train[:-seasonal_period] if seasonal_period > 0 else y_train[:-1]
-        naive_actual = y_train[seasonal_period:] if seasonal_period > 0 else y_train[1:]
-
         mae_naive = np.mean(np.abs(naive_actual - naive_forecast))
 
         # Avoid division by zero
@@ -111,6 +128,10 @@ class TemporalMetrics:
     ) -> float:
         """Calculate Mean Absolute Percentage Error (MAPE).
 
+        Rows where ``y_true == 0`` are excluded, because the percentage error
+        is undefined there. A ``UserWarning`` reports how many rows were
+        skipped; consider SMAPE or MASE for data with zero actuals.
+
         Args:
             y_true: True values
             y_pred: Predicted values
@@ -122,6 +143,14 @@ class TemporalMetrics:
 
         # Avoid division by zero
         mask = y_true != 0
+        skipped = int((~mask).sum())
+        if skipped > 0:
+            warnings.warn(
+                f"MAPE ignored {skipped} of {len(y_true)} rows where y_true == 0; "
+                "consider smape or mase",
+                UserWarning,
+                stacklevel=2,
+            )
         if not np.any(mask):
             return float("inf")
 
@@ -149,16 +178,13 @@ class TemporalMetrics:
             RMSSE score (lower is better, < 1 means better than naive)
         """
         y_true, y_pred = _as_pair(y_true, y_pred)
-        y_train = _as_array(y_train)
+        naive_actual, naive_forecast = _seasonal_pair(y_train, seasonal_period)
 
         # Calculate RMSE of forecast
         mse_forecast = np.mean((y_true - y_pred) ** 2)
         rmse_forecast = np.sqrt(mse_forecast)
 
         # Calculate RMSE of naive forecast on training data
-        naive_forecast = y_train[:-seasonal_period] if seasonal_period > 0 else y_train[:-1]
-        naive_actual = y_train[seasonal_period:] if seasonal_period > 0 else y_train[1:]
-
         mse_naive = np.mean((naive_actual - naive_forecast) ** 2)
         rmse_naive = np.sqrt(mse_naive)
 
@@ -214,6 +240,16 @@ class TemporalMetrics:
             raise ValueError(
                 "y_true, lower_bound and upper_bound have different lengths: "
                 f"{len(y_true)}, {len(lower_bound)}, {len(upper_bound)}"
+            )
+        if len(y_true) == 0:
+            raise ValueError("need at least one value")
+
+        crossed = np.flatnonzero(lower_bound > upper_bound)
+        if len(crossed) > 0:
+            idx = int(crossed[0])
+            raise ValueError(
+                f"lower_bound exceeds upper_bound at index {idx}: "
+                f"{lower_bound[idx]} > {upper_bound[idx]}"
             )
 
         within_interval = (y_true >= lower_bound) & (y_true <= upper_bound)

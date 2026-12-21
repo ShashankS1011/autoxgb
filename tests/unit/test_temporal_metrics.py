@@ -164,6 +164,19 @@ class TestTemporalMetrics:
         # Should handle zeros by masking or returning inf
         assert isinstance(mape, float)
 
+    def test_mape_warns_when_zero_actuals_skipped(self):
+        """Test MAPE warns when rows with zero actuals are excluded."""
+        with pytest.warns(UserWarning, match="3 of 4"):
+            result = TemporalMetrics.mape([0, 0, 0, 100], [50, 50, 50, 100])
+
+        assert result == 0.0
+
+    def test_mape_no_warning_without_zero_actuals(self, recwarn):
+        """Test MAPE emits no warning when no actuals are zero."""
+        TemporalMetrics.mape([10, 20, 30, 100], [12, 18, 33, 100])
+
+        assert len(recwarn) == 0
+
     def test_rmsse_perfect_predictions(self, perfect_predictions, training_data):
         """Test RMSSE with perfect predictions."""
         y_true, y_pred = perfect_predictions
@@ -488,6 +501,61 @@ class TestTemporalMetricsListInputs:
         with pytest.raises(ValueError, match="different lengths"):
             call()
 
+    @pytest.mark.parametrize(
+        ("metric", "kwargs"),
+        [
+            ("mase", {"y_train": [1.0, 2.0]}),
+            ("smape", {}),
+            ("mape", {}),
+            ("rmsse", {"y_train": [1.0, 2.0]}),
+            ("forecast_bias", {}),
+            ("calculate_all", {}),
+        ],
+    )
+    def test_empty_pair_raises(self, metric, kwargs):
+        with pytest.raises(ValueError, match="^need at least one value$"):
+            getattr(TemporalMetrics(), metric)([], [], **kwargs)
+
+    def test_one_empty_input_raises_length_error(self):
+        with pytest.raises(ValueError, match="different lengths: 0 != 1"):
+            TemporalMetrics.forecast_bias([], [1.0])
+
     def test_mismatched_interval_lengths_raise(self):
         with pytest.raises(ValueError, match="different lengths"):
             TemporalMetrics.prediction_interval_coverage([1.0, 2.0], [0.0, 1.0], [2.0])
+
+    def test_empty_interval_raises(self):
+        with pytest.raises(ValueError, match="need at least one value"):
+            TemporalMetrics.prediction_interval_coverage([], [], [])
+
+    def test_crossed_interval_bounds_raise_with_index(self):
+        with pytest.raises(ValueError, match="index 1"):
+            TemporalMetrics.prediction_interval_coverage(
+                [1.0, 5.0, 2.0],
+                [0.0, 6.0, 3.0],
+                [2.0, 4.0, 1.0],
+            )
+
+
+@pytest.mark.parametrize("metric", [TemporalMetrics.mase, TemporalMetrics.rmsse])
+@pytest.mark.parametrize("period", [0, -2, 2.5, True])
+def test_invalid_seasonal_period(metric, period):
+    with pytest.raises(ValueError, match="seasonal_period"):
+        metric([1, 2], [2, 3], [1, 3, 5, 7], seasonal_period=period)
+
+
+@pytest.mark.parametrize("metric", [TemporalMetrics.mase, TemporalMetrics.rmsse])
+@pytest.mark.parametrize("length", [1, 2])
+def test_insufficient_seasonal_history(metric, length):
+    with pytest.raises(ValueError, match=rf"y_train.*{length}.*seasonal_period.*2"):
+        metric([1, 2], [2, 3], [1] * length, seasonal_period=2)
+
+
+@pytest.mark.parametrize("metric", [TemporalMetrics.mase, TemporalMetrics.rmsse])
+def test_numpy_seasonal_period(metric):
+    assert metric([1, 2], [2, 3], [1, 3, 5], seasonal_period=np.int64(2)) == 0.25
+
+
+def test_calculate_all_rejects_short_history():
+    with pytest.raises(ValueError, match="y_train"):
+        TemporalMetrics().calculate_all([1, 2, 3], [2, 3, 4], y_train=[1])

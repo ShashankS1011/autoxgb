@@ -221,6 +221,92 @@ def test_prediction_drift_detection(sample_data):
     assert result["prediction_drift"]["drift_detected"]
 
 
+@pytest.mark.parametrize("missing_in", ["baseline", "new"])
+def test_prediction_drift_ignores_nan_in_either_sample(missing_in):
+    rng = np.random.default_rng(0)
+    data = pd.DataFrame({"x": rng.normal(size=200)})
+    baseline = rng.normal(size=200)
+    new = rng.normal(loc=5, size=200)
+    if missing_in == "baseline":
+        baseline[0] = np.nan
+    else:
+        new[0] = np.nan
+    detector = DriftDetector(data, baseline_predictions=baseline)
+
+    prediction = detector.detect_drift(data, new_predictions=new)["prediction_drift"]
+
+    expected = stats.ks_2samp(baseline[~np.isnan(baseline)], new[~np.isnan(new)])
+    assert prediction["method"] == "ks"
+    assert prediction["drift_detected"] is True
+    assert np.isfinite(prediction["p_value"])
+    assert prediction["p_value"] == expected.pvalue
+    assert prediction["statistic"] == expected.statistic
+    assert prediction["missing_rate_baseline"] == (1 / 200 if missing_in == "baseline" else 0)
+    assert prediction["missing_rate_new"] == (1 / 200 if missing_in == "new" else 0)
+
+
+def test_missing_prediction_is_not_a_twenty_first_class():
+    classes = np.tile(np.arange(20), 10)
+    detector = DriftDetector(pd.DataFrame(), baseline_predictions=np.append(classes, np.nan))
+
+    prediction = detector.detect_drift(pd.DataFrame(), new_predictions=classes)["prediction_drift"]
+
+    assert prediction["method"] == "chi2"
+    assert not prediction["drift_detected"]
+    assert prediction["p_value"] == 1.0
+    assert prediction["missing_rate_baseline"] == 1 / 201
+    assert prediction["missing_rate_new"] == 0
+
+
+def test_empty_and_all_missing_predictions_have_distinct_missing_rates():
+    detector = DriftDetector(pd.DataFrame(), baseline_predictions=np.array([]))
+    prediction = detector.detect_drift(pd.DataFrame(), new_predictions=np.array([np.nan]))[
+        "prediction_drift"
+    ]
+
+    assert prediction["missing_rate_baseline"] is None
+    assert prediction["missing_rate_new"] == 1.0
+
+
+def test_prediction_drift_reports_psi_for_class_predictions(sample_data):
+    """The reported method is the categorical method that actually ran."""
+    rng = np.random.default_rng(7)
+    baseline_predictions = rng.choice([0, 1], 1000, p=[0.5, 0.5])
+    detector = DriftDetector(
+        baseline_data=sample_data,
+        baseline_predictions=baseline_predictions,
+        categorical_method="psi",
+    )
+
+    new_predictions = rng.choice([0, 1], 1000, p=[0.8, 0.2])
+    prediction = detector.detect_drift(new_data=sample_data, new_predictions=new_predictions)[
+        "prediction_drift"
+    ]
+
+    assert prediction["method"] == "psi"
+    assert prediction["p_value"] is None
+    assert prediction["statistic"] >= 0
+
+
+def test_prediction_drift_reports_wasserstein_for_continuous_predictions(sample_data):
+    """The reported method is the numerical method that actually ran."""
+    rng = np.random.default_rng(11)
+    baseline_predictions = rng.normal(size=1000)
+    detector = DriftDetector(
+        baseline_data=sample_data,
+        baseline_predictions=baseline_predictions,
+        numerical_method="wasserstein",
+    )
+
+    new_predictions = rng.normal(loc=1.0, size=1000)
+    prediction = detector.detect_drift(new_data=sample_data, new_predictions=new_predictions)[
+        "prediction_drift"
+    ]
+
+    assert prediction["method"] == "wasserstein"
+    assert prediction["statistic"] >= 0
+
+
 def test_drift_history(sample_data):
     """Test drift history tracking."""
     detector = DriftDetector(baseline_data=sample_data)
@@ -313,6 +399,66 @@ def test_missing_numerical_and_categorical_features_reported_as_drift():
     assert cat_res["overall_drift"] is True
 
 
+@pytest.mark.parametrize(
+    ("baseline", "new", "feature_type"),
+    [
+        ([1.0, np.nan, 2.0, 2.0], [np.nan] * 4, "numerical"),
+        (pd.Categorical(["a", None, "b", "b"]), pd.Categorical([None] * 4), "categorical"),
+    ],
+)
+def test_new_all_missing_feature_is_drifted(baseline, new, feature_type):
+    detector = DriftDetector(pd.DataFrame({"feature": baseline}))
+    result = detector.detect_drift(pd.DataFrame({"feature": new}))
+
+    assert result["empty_features"] == ["feature"]
+    assert result["missing_features"] == []
+    assert result["drifted_features"] == ["feature"]
+    assert result["drift_score"] == 1.0
+    assert result["overall_drift"]
+    feature = result["feature_drift"]["feature"]
+    assert feature["drift_detected"]
+    assert feature["type"] == feature_type
+    assert feature["p_value"] is None
+    assert feature["statistic"] is None
+    assert feature["missing_rate_baseline"] == 0.25
+    assert feature["missing_rate_new"] == 1.0
+    assert "### Empty Features" in detector.generate_report()
+
+
+def test_missing_rates_are_reported_without_changing_distribution_tests():
+    baseline = pd.DataFrame({"number": [1.0, 1.0, 1.0, np.nan], "category": ["A", "A", "A", None]})
+    current = pd.DataFrame(
+        {"number": [1.0, np.nan, np.nan, np.nan], "category": ["A", None, None, None]}
+    )
+
+    result = DriftDetector(baseline).detect_drift(current)
+
+    assert not result["overall_drift"]
+    assert result["empty_features"] == []
+    for name in baseline.columns:
+        feature = result["feature_drift"][name]
+        assert not feature["drift_detected"]
+        assert feature["p_value"] == 1.0
+        assert feature["missing_rate_baseline"] == 0.25
+        assert feature["missing_rate_new"] == 0.75
+
+
+def test_all_missing_baseline_and_zero_row_batch_do_not_create_empty_feature_drift():
+    baseline = pd.DataFrame({"always_missing": [np.nan, np.nan], "number": [1.0, 2.0]})
+    detector = DriftDetector(baseline)
+
+    result = detector.detect_drift(baseline)
+    assert result["empty_features"] == []
+    assert not result["overall_drift"]
+    assert result["feature_drift"]["always_missing"]["missing_rate_baseline"] == 1.0
+    assert result["feature_drift"]["always_missing"]["missing_rate_new"] == 1.0
+
+    result = detector.detect_drift(baseline.iloc[:0])
+    assert result["empty_features"] == []
+    assert not result["overall_drift"]
+    assert result["feature_drift"]["number"]["missing_rate_new"] is None
+
+
 def test_numeric_psi_uses_frozen_bins_and_keeps_both_tails():
     from autoxgb.mlops.drift_detector import numeric_reference, population_stability
 
@@ -349,3 +495,43 @@ def test_constant_psi_reports_new_values(value):
     ref = numeric_reference(baseline)
     assert population_stability(ref, baseline) == 0.0
     assert 0 < population_stability(ref, np.full(10, 2.0)) < np.inf
+
+
+@pytest.mark.parametrize("method", ["chi", "Chi2", "", "psi2"])
+def test_invalid_categorical_method_is_rejected_at_construction(sample_data, method):
+    with pytest.raises(ValueError, match="categorical_method"):
+        DriftDetector(baseline_data=sample_data, categorical_method=method)
+
+
+@pytest.mark.parametrize("method", ["wassertein", "KS", "", "ks2"])
+def test_invalid_numerical_method_is_rejected_even_without_numerical_columns(method):
+    baseline = pd.DataFrame({"category": ["a", "b"]})
+
+    with pytest.raises(ValueError, match="numerical_method"):
+        DriftDetector(baseline_data=baseline, numerical_method=method)
+
+
+@pytest.mark.parametrize(
+    "level",
+    [0, -0.1, 1, 1.5, float("nan"), float("inf"), True, "0.05", None],
+)
+def test_invalid_significance_level_is_rejected(sample_data, level):
+    with pytest.raises(ValueError, match="significance_level"):
+        DriftDetector(baseline_data=sample_data, significance_level=level)
+
+
+@pytest.mark.parametrize("categorical_method", ["chi2", "psi"])
+@pytest.mark.parametrize("numerical_method", ["ks", "wasserstein"])
+def test_every_valid_method_combination_constructs(
+    sample_data, categorical_method, numerical_method
+):
+    detector = DriftDetector(
+        baseline_data=sample_data,
+        categorical_method=categorical_method,
+        numerical_method=numerical_method,
+        significance_level=0.01,
+    )
+
+    assert detector.categorical_method == categorical_method
+    assert detector.numerical_method == numerical_method
+    assert detector.significance_level == 0.01

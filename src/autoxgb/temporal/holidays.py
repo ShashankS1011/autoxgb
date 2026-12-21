@@ -104,9 +104,9 @@ class HolidayCalendar:
             ):
                 dates = pd.to_datetime(dates)
 
-        # Find min and max years in dates
-        min_year = dates.min().year
-        max_year = dates.max().year
+        # The closest holiday can fall just outside the first or last data year.
+        min_year = dates.min().year - 1
+        max_year = dates.max().year + 1
 
         # Check if we need to expand years
         current_min = min(self.years)
@@ -200,6 +200,8 @@ class HolidayCalendar:
         elif isinstance(date, datetime):
             date = date.date()
 
+        if not (min(self.years) <= date.year <= max(self.years)):
+            self._ensure_years_covered(pd.DatetimeIndex([date]))
         return date in self._holiday_dates
 
     def is_custom_event(self, date: Union[str, datetime, pd.Timestamp, Date]) -> bool:
@@ -300,7 +302,7 @@ class HolidayCalendar:
                 date = date.to_timestamp()
 
             # Find last holiday
-            max_days = 0
+            closest_days = None
             current_date = date.date() if isinstance(date, (datetime, pd.Timestamp)) else date
 
             for holiday_date in self._holiday_dates:
@@ -311,10 +313,10 @@ class HolidayCalendar:
                 )
                 if hol_date < current_date:
                     days = (current_date - hol_date).days
-                    if days > max_days:
-                        max_days = days
+                    if closest_days is None or days < closest_days:
+                        closest_days = days
 
-            days_since[i] = max_days
+            days_since[i] = closest_days if closest_days is not None else 0
 
         return days_since
 
@@ -331,6 +333,9 @@ class HolidayCalendar:
 
         Returns:
             List of holiday dates in range
+
+        Raises:
+            ValueError: If ``start_date`` is after ``end_date``.
         """
         if isinstance(start_date, str):
             start_date = pd.to_datetime(start_date).date()
@@ -341,6 +346,12 @@ class HolidayCalendar:
             end_date = pd.to_datetime(end_date).date()
         elif isinstance(end_date, (datetime, pd.Timestamp)):
             end_date = end_date.date() if hasattr(end_date, "date") else end_date
+
+        if start_date > end_date:
+            raise ValueError(
+                f"start_date {start_date} is after end_date {end_date}; "
+                "pass the two ends of the range in order."
+            )
 
         # Create a date range to ensure years are covered
         date_range = pd.date_range(start=start_date, end=end_date, freq="D")

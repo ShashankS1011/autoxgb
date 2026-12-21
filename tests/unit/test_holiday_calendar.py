@@ -37,6 +37,12 @@ class TestHolidayCalendar:
         # Test non-holiday
         assert not calendar.is_holiday("2024-03-15")
 
+    def test_is_holiday_outside_default_years(self):
+        calendar = HolidayCalendar("US")
+
+        assert calendar.is_holiday("2015-12-25")
+        assert not calendar.is_holiday("2015-12-15")
+
     def test_is_holiday_different_date_formats(self):
         """Test is_holiday with different date formats."""
         calendar = HolidayCalendar(country="US", years=[2024])
@@ -244,6 +250,19 @@ class TestHolidayCalendar:
         # Should be sorted
         assert holidays == sorted(holidays)
 
+    def test_get_holidays_in_range_rejects_reversed_bounds(self):
+        """A start after the end is an error, not an empty list."""
+        calendar = HolidayCalendar(country="US", years=[2024])
+
+        with pytest.raises(ValueError, match=r"2024-12-31.*2024-01-01"):
+            calendar.get_holidays_in_range("2024-12-31", "2024-01-01")
+
+    def test_get_holidays_in_range_single_holiday_day(self):
+        """A one-day range on a holiday returns that holiday."""
+        calendar = HolidayCalendar(country="US", years=[2024])
+
+        assert calendar.get_holidays_in_range("2024-07-04", "2024-07-04") == [date(2024, 7, 4)]
+
     def test_get_supported_countries(self):
         """Test getting supported countries."""
         countries = HolidayCalendar.get_supported_countries()
@@ -340,6 +359,17 @@ class TestHolidayCalendar:
         assert calendar.is_holiday("2023-01-01")
         assert calendar.is_holiday("2024-01-01")
 
+    def test_holiday_distances_look_beyond_the_requested_year(self):
+        calendar = HolidayCalendar(country="US", years=[2024])
+        dates = pd.DatetimeIndex(["2024-12-28", "2024-12-31", "2024-01-01", "2024-01-02"])
+
+        features = calendar.generate_features(dates)
+
+        # New Year's Day 2025 is the next holiday for both December dates.
+        assert features["days_to_next_holiday"].iloc[:2].tolist() == [4, 1]
+        # On New Year's Day itself the previous holiday was Christmas 2023.
+        assert features["days_since_last_holiday"].iloc[2:].tolist() == [7, 1]
+
     def test_long_date_range(self):
         """Test feature generation for long date range."""
         calendar = HolidayCalendar(country="US", years=[2023, 2024, 2025])
@@ -361,3 +391,15 @@ class TestHolidayCalendar:
 
         # Should handle gracefully (return 0 or max value)
         assert "days_to_next_holiday" in features.columns
+
+    def test_days_since_last_holiday_uses_most_recent_holiday(self):
+        """Days since last holiday should measure from the closest past holiday."""
+        calendar = HolidayCalendar(country="US", years=[2024])
+        dates = pd.DatetimeIndex(["2024-01-02", "2024-07-05", "2024-07-14"])
+
+        features = calendar.generate_features(dates)
+        days_since = features["days_since_last_holiday"].values
+
+        assert days_since[0] == 1  # one day after New Year's Day
+        assert days_since[1] == 1  # one day after Independence Day
+        assert days_since[2] == 10  # ten days after Independence Day

@@ -73,6 +73,34 @@ class TestTimeSeriesDecomposer:
         with pytest.raises(ValueError, match="model must be"):
             TimeSeriesDecomposer(model="invalid")
 
+    @pytest.mark.parametrize("method", ["STL", "classical"])
+    @pytest.mark.parametrize("period", [0, 1, -7, 2.5, True])
+    def test_decompose_rejects_invalid_period(self, method, period):
+        """decompose() rejects a period that is not an integer >= 2 (#254)."""
+        series = pd.Series(np.sin(np.arange(60) * 2 * np.pi / 7) + 5)
+        decomposer = TimeSeriesDecomposer(method=method, period=7)
+
+        with pytest.raises(ValueError, match="period must be an integer >= 2"):
+            decomposer.decompose(series, period=period)
+
+    def test_init_rejects_invalid_period(self):
+        """The constructor rejects a period that is not an integer >= 2 (#254)."""
+        with pytest.raises(ValueError, match="period must be an integer >= 2"):
+            TimeSeriesDecomposer(period=-3)
+
+    @pytest.mark.parametrize("method", ["STL", "classical"])
+    def test_decompose_uses_constructor_period_without_override(self, method):
+        """Without an override, decompose() uses the constructor's period."""
+        series = pd.Series(np.sin(np.arange(60) * 2 * np.pi / 7) + 5)
+        decomposer = TimeSeriesDecomposer(method=method, period=7)
+
+        default = decomposer.decompose(series)
+        explicit = decomposer.decompose(series, period=7)
+        numpy_int = decomposer.decompose(series, period=np.int64(7))
+
+        pd.testing.assert_series_equal(default["seasonal"], explicit["seasonal"])
+        pd.testing.assert_series_equal(default["seasonal"], numpy_int["seasonal"])
+
     def test_decompose_stl_additive(self, seasonal_series):
         """Test STL decomposition with additive model."""
         decomposer = TimeSeriesDecomposer(method="STL", period=7, model="additive")
