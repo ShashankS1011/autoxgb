@@ -22,6 +22,7 @@ package and the command stay `autoxgb`.
 - Unused Studio chat endpoint `/api/chat` and WebSocket endpoint `/ws` (#14).
 
 ### Added
+- Add `--mlflow-experiment` and `--mlflow-tracking-uri` flags to `autoxgb train` for optional MLflow run tracking (#39).
 - A governed model keeps its out-of-time holdout sealed outside its experiment:
   `compare_models`, `autoxgb compare` and `autoxgb validate` refuse labelled rows from
   the sealed window with `HOLDOUT_SEALED` and record a `holdout_evaluated` ledger entry

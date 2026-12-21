@@ -173,6 +173,12 @@ def train(
         None, "--monotone", help="Numeric FEATURE:+1 or FEATURE:-1. Repeat for each feature."
     ),
     random_seed: int = typer.Option(42, help="Random seed for reproducibility"),
+    mlflow_experiment: Optional[str] = typer.Option(
+        None, help="Log run to MLflow under the specified experiment name."
+    ),
+    mlflow_tracking_uri: Optional[str] = typer.Option(
+        None, help="MLflow tracking URI."
+    ),
     json_output: bool = typer.Option(False, "--json", help="Emit one JSON result to stdout"),
 ) -> dict[str, Any] | None:
     """
@@ -198,6 +204,20 @@ def train(
     console.print(f"[green]✓[/green] Task type: {task}")
     console.print(f"[green]✓[/green] Output directory: {output_dir}")
     console.print(f"[green]✓[/green] Optimization trials: {n_trials}")
+
+    if mlflow_experiment:
+        try:
+            import mlflow
+            from autoxgb.integrations.mlflow import log_to_mlflow
+        except ImportError:
+            console.print(
+                "\n[red]✗[/red] MLflow is not installed. Install with 'pip install autoxgboost[mlflow]' or 'pip install mlflow'."
+            )
+            _fail(
+                json_output,
+                "mlflow_not_installed",
+                "MLflow is not installed. Install with 'pip install autoxgboost[mlflow]' or 'pip install mlflow'.",
+            )
 
     # Check file exists
     if not data_path.exists():
@@ -370,6 +390,25 @@ def train(
     model_path = output_dir / "model.pkl"
     trainer.save(model_path)
     console.print(f"\n[green]✓[/green] Model saved to: {model_path}")
+
+    if mlflow_experiment:
+        try:
+            import mlflow
+            from autoxgb.integrations.mlflow import log_to_mlflow
+        except ImportError:
+            _fail(
+                json_output,
+                "mlflow_not_installed",
+                "MLflow is not installed. Install with 'pip install autoxgboost[mlflow]' or 'pip install mlflow'.",
+            )
+        if mlflow_tracking_uri:
+            mlflow.set_tracking_uri(mlflow_tracking_uri)
+        mlflow.set_experiment(mlflow_experiment)
+        with mlflow.start_run(run_name=output_dir.name):
+            card_path = output_dir / "model_card.md"
+            card_text = card_path.read_text(encoding="utf-8") if card_path.exists() else None
+            log_to_mlflow(trainer, input_example=X.head(5), model_card=card_text)
+        console.print(f"[green]✓[/green] Logged run to MLflow experiment: {mlflow_experiment}")
 
     # Generate evaluation report
     report_path: Path | None = None
