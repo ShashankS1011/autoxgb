@@ -18,6 +18,9 @@ package and the command stay `autoxgb`.
 - Studio schema 1 → 2 adds persistent training jobs and marks legacy running
   experiments as interrupted. Stop the old server before upgrading.
 
+### Fixed
+- BiasAnalyzer treats a true-positive rate or precision with no cases as undefined instead of 0, so it no longer flags perfect classifiers as unfair (#294).
+
 ### Removed
 - Unused Studio chat endpoint `/api/chat` and WebSocket endpoint `/ws` (#14).
 
