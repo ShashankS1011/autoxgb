@@ -9,11 +9,7 @@ import io
 import pytest
 from fastapi.testclient import TestClient
 
-from autoxgb.api.security import (
-    LOOPBACK_HOSTS,
-    allowed_hosts_from_env,
-    validate_origins,
-)
+from autoxgb.api.security import LOOPBACK_HOSTS, allowed_hosts_from_env, validate_origins
 from autoxgb.api.server import create_app, get_app
 
 EVIL = "https://evil.example"
@@ -79,19 +75,14 @@ def test_studio_dev_server_origin_is_allowed(client):
 
 def test_same_origin_and_non_browser_requests_are_allowed(client):
     # Same origin, e.g. the /docs page served by the API itself.
-    assert (
-        client.get("/api/datasets", headers={"Origin": "http://testserver"}).status_code
-        == 200
-    )
+    assert client.get("/api/datasets", headers={"Origin": "http://testserver"}).status_code == 200
     # No Origin header: curl, scripts.
     assert client.get("/api/datasets").status_code == 200
 
 
 def test_configured_origin_replaces_the_default(tmp_path):
     custom = "http://localhost:5173"
-    client = TestClient(
-        create_app(data_dir=str(tmp_path / "data"), cors_origins=[custom + "/"])
-    )
+    client = TestClient(create_app(data_dir=str(tmp_path / "data"), cors_origins=[custom + "/"]))
     r = client.get("/api/datasets", headers={"Origin": custom})
     assert r.status_code == 200
     assert r.headers["access-control-allow-origin"] == custom
@@ -111,17 +102,12 @@ def test_wildcard_and_malformed_origins_are_rejected(tmp_path, origins):
         ("127.0.0.1:8000", True),
         ("localhost:8000", True),
         ("[::1]:8000", True),
-        (
-            "evil.example:8000",
-            False,
-        ),  # DNS rebinding: evil.example resolves to 127.0.0.1
+        ("evil.example:8000", False),  # DNS rebinding: evil.example resolves to 127.0.0.1
         ("localhost.evil.example", False),
     ],
 )
 def test_host_header_check_blocks_dns_rebinding(tmp_path, host, ok):
-    app = create_app(
-        data_dir=str(tmp_path / "data"), allowed_hosts=list(LOOPBACK_HOSTS)
-    )
+    app = create_app(data_dir=str(tmp_path / "data"), allowed_hosts=list(LOOPBACK_HOSTS))
     client = TestClient(app, base_url="http://127.0.0.1:8000")
     # The rebinding page is same-origin with itself, so its Origin matches its Host.
     r = client.get("/api/datasets", headers={"Host": host, "Origin": f"http://{host}"})
@@ -130,14 +116,10 @@ def test_host_header_check_blocks_dns_rebinding(tmp_path, host, ok):
 
 def test_get_app_reads_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("AUTOXGB_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv(
-        "AUTOXGB_CORS_ORIGINS", "http://localhost:5173, http://studio.lan:3000"
-    )
+    monkeypatch.setenv("AUTOXGB_CORS_ORIGINS", "http://localhost:5173, http://studio.lan:3000")
     monkeypatch.delenv("AUTOXGB_ALLOWED_HOSTS", raising=False)
     client = TestClient(get_app(), base_url="http://127.0.0.1:8000")
-    assert client.get(
-        "/api/datasets", headers={"Origin": "http://studio.lan:3000"}
-    ).is_success
+    assert client.get("/api/datasets", headers={"Origin": "http://studio.lan:3000"}).is_success
     assert client.get("/api/datasets", headers={"Origin": STUDIO}).status_code == 403
     # Default Host check: loopback only.
     other = TestClient(get_app(), base_url="http://evil.example:8000")
@@ -154,6 +136,6 @@ def test_allowed_hosts_env(monkeypatch):
 
 
 def test_validate_origins_normalises():
-    assert validate_origins(
-        ["HTTP://LocalHost:3000/", "http://localhost:3000", " "]
-    ) == ["http://localhost:3000"]
+    assert validate_origins(["HTTP://LocalHost:3000/", "http://localhost:3000", " "]) == [
+        "http://localhost:3000"
+    ]
