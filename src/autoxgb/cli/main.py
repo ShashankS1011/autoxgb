@@ -176,9 +176,7 @@ def train(
     mlflow_experiment: Optional[str] = typer.Option(
         None, help="Log run to MLflow under the specified experiment name."
     ),
-    mlflow_tracking_uri: Optional[str] = typer.Option(
-        None, help="MLflow tracking URI."
-    ),
+    mlflow_tracking_uri: Optional[str] = typer.Option(None, help="MLflow tracking URI."),
     json_output: bool = typer.Option(False, "--json", help="Emit one JSON result to stdout"),
 ) -> dict[str, Any] | None:
     """
@@ -206,9 +204,7 @@ def train(
     console.print(f"[green]✓[/green] Optimization trials: {n_trials}")
 
     if mlflow_tracking_uri and not mlflow_experiment:
-        console.print(
-            "\n[red]✗[/red] Error: --mlflow-tracking-uri requires --mlflow-experiment"
-        )
+        console.print("\n[red]✗[/red] Error: --mlflow-tracking-uri requires --mlflow-experiment")
         _fail(
             json_output,
             "mlflow_experiment_required",
