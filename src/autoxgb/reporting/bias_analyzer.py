@@ -214,8 +214,8 @@ class BiasAnalyzer:
                 continue
 
             # Calculate metrics
-            metrics: Dict[str, Optional[float]] = {
-                "size": int(len(y_true_group)),
+            # Calculate metrics
+            metrics: Dict[str, Any] = {
                 "accuracy": float(accuracy_score(y_true_group, y_pred_group)),
                 "precision": float(
                     precision_score(y_true_group, y_pred_group, average="binary", zero_division=0)
