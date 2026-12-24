@@ -53,6 +53,19 @@ Editing or swapping the JSON causes loading to fail. The digest alone does
 not authenticate the pair. Keep using a trusted source and verify signatures
 when sharing models. Native loading still parses model data in XGBoost.
 
+## Supply chain checks
+
+The dependency audit workflow runs on pushes to `main`, on pull requests and
+weekly. It audits the locked Python dependencies with `pip-audit`, audits the
+Studio production dependencies with `npm audit`, and uploads a CycloneDX SBOM
+for the Python package with its `all` extra and one for the Studio UI as
+workflow artifacts named `python-sbom` and `studio-sbom`.
+
+Accepted advisories live in `.github/pip-audit-ignore.txt`. Each entry carries
+a reason and an expiry date, and an entry stops applying on that date. Studio
+npm entries use the GHSA id from `npm audit` with an `npm:` prefix. Anything
+high or critical that is not accepted and in date fails the workflow.
+
 ## Things to know when deploying
 
 See [data handling](docs/data-handling.md) for storage, deletion and optional network integrations.

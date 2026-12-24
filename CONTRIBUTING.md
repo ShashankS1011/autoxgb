@@ -52,6 +52,18 @@ uv export --all-extras --format requirements-txt --no-hashes --no-emit-project -
 cd studio-ui/dashboard && npm ci && npm audit --omit=dev --audit-level=high
 ```
 
+The same workflow uploads CycloneDX SBOMs for the Python package and the
+Studio UI. Generate them locally with:
+
+```bash
+uv export --extra all --no-dev --format requirements-txt --no-hashes --no-emit-project -o /tmp/autoxgb-runtime-requirements.txt
+uvx --python 3.12 --from cyclonedx-bom==9.0.2 cyclonedx-py requirements /tmp/autoxgb-runtime-requirements.txt --sv 1.6 --of JSON -o /tmp/autoxgboost-python.cdx.json
+cd studio-ui/dashboard && npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --omit dev --spec-version 1.6 --output-format JSON --output-file /tmp/autoxgboost-studio.cdx.json
+```
+
+Accepted advisories go in `.github/pip-audit-ignore.txt` with a reason and an
+expiry date. Studio npm entries use the GHSA id with an `npm:` prefix.
+
 `uv run black src tests examples scripts` and `uv run ruff check --fix ...` fix
 most findings. The pre-commit hooks run the same tools.
 
