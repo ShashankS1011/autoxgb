@@ -5,7 +5,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_npm_audit.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_npm_audit.py"
 SPEC = importlib.util.spec_from_file_location("check_npm_audit", SCRIPT)
 assert SPEC is not None and SPEC.loader is not None
 check_npm_audit = importlib.util.module_from_spec(SPEC)

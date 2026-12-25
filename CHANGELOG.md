@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 First public release. The PyPI distribution is `autoxgboost`; the import
 package and the command stay `autoxgb`.
 
+### Changed
+- `TemporalMetrics.mape` and `PerformanceMonitor` MAPE values are now fractions (0.1 = 10%), not percentages. Divide saved percentage-based thresholds such as `mape > 20` by 100 when upgrading.
+
 ### Migrations
 <!-- For each schema change list the version transition, affected data and upgrade notes. -->
 - Studio schema 0 → 1 converts managed dataset and model paths to paths relative
@@ -202,7 +205,11 @@ package and the command stay `autoxgb`.
   source-map-js). Code is reformatted for black 26's stable style.
 
 ### Fixed
+- Pipeline training now fits all rows from `split_data`, keeps test rows out of tuning, and raises a clear error when there are too few training rows for an inner tuning split instead of tuning on the test rows (#562).
+- Standardise MAPE values as fractions across evaluation, monitoring and temporal metrics; convert to percentages only in reports and narratives (#573).
+- Drift summaries and reports display non-string column labels, including missing features (#568).
 - Pipeline steps no longer report metrics from an earlier evaluation (#556).
+- Model registry metadata now uses the same NumPy scalar conversion as metrics for top-level values (#570).
 - Performance reports display missing baseline metrics without trying to format them as numbers (#572).
 - The pipeline `explain` step computes SHAP feature importance on the test rows instead of
   always failing on a missing `AutoXGBTrainer` method (#554).
@@ -544,6 +551,8 @@ package and the command stay `autoxgb`.
   module and the read-only `/api/pipelines` endpoints remain.
 - Committed `node_modules`, runtime `data/` (SQLite database and uploaded CSVs), and
   internal planning documents.
+
+<!-- towncrier release notes start -->
 
 ## Pre-release history (0.1.0 to 0.5.0, 2025)
 
